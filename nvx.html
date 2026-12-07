@@ -1,0 +1,232 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVX Factory Reset Counter</title>
+<style>
+  :root{--bg:#0e1116;--panel:#171b22;--line:#262c36;--txt:#e8ecf2;--mute:#8b94a3;
+    --wait:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex;justify-content:center;padding:20px 14px 40px;transition:background .2s}
+  body.f-ok{background:#0a2a14} body.f-warn{background:#2a1c05} body.f-bad{background:#330c0c}
+  body.s-done{background:#07200f} body.s-fail{background:#260a0a}
+  .wrap{width:100%;max-width:520px}
+  h1{font-size:18px;margin:0 0 2px} .sub{color:var(--mute);font-size:13px;margin:0 0 16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .seg{display:flex;background:#0f1319;border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:14px}
+  .seg button{flex:1;background:transparent;color:var(--mute);padding:10px;border-radius:9px;font-size:14px}
+  .seg button.on{background:#2a303b;color:#fff}
+  .ringbox{position:relative;width:min(74vw,320px);aspect-ratio:1;margin:4px auto 10px}
+  svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .track{fill:none;stroke:var(--line);stroke-width:14}
+  .zone{fill:none;stroke:#16452a;stroke-width:14}
+  .bar{fill:none;stroke:var(--wait);stroke-width:14;stroke-linecap:round}
+  .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .phase{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);font-weight:700;margin-bottom:4px}
+  .big{font-size:min(24vw,104px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+  .big small{font-size:.38em;color:var(--mute);font-weight:700}
+  .sec{font-size:15px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+  .msg{text-align:center;font-size:20px;font-weight:700;min-height:30px;margin-bottom:12px}
+  .btns{display:flex;gap:10px;margin-top:8px}
+  button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:16px;cursor:pointer;color:#fff}
+  #start{flex:1;background:var(--ok);color:#04210e;font-size:18px}
+  #stop{background:#2a303b;min-width:96px}
+  #tap{display:none;width:100%;background:var(--warn);color:#2a1700;font-size:22px;padding:24px;margin-bottom:8px}
+  button:active{transform:scale(.98)}
+  .log{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;min-height:28px;justify-content:center}
+  .pill{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+  .pill.ok{color:var(--ok);border-color:#1e5a34} .pill.bad{color:var(--bad);border-color:#6b2020}
+  .set{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  label{display:flex;flex-direction:column;font-size:11.5px;color:var(--mute);gap:5px}
+  input[type=number]{background:#0f1319;border:1px solid var(--line);border-radius:10px;color:var(--txt);font:inherit;font-size:17px;padding:9px;width:100%}
+  .tog{margin-top:12px;display:flex;gap:18px;flex-wrap:wrap}
+  .tog label{flex-direction:row;align-items:center;gap:7px;color:var(--txt);font-size:14px}
+  .note{margin-top:16px;font-size:12.5px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px}
+  .note ol{margin:8px 0 0;padding-left:20px;color:#c3cad6;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NVX Factory Reset Counter</h1>
+  <p class="sub">Press the reset button N times, one press every few seconds.</p>
+  <div class="card">
+    <div class="seg" id="seg">
+      <button data-m="guided" class="on">Guided pace</button>
+      <button data-m="tap">Tap &amp; check</button>
+    </div>
+
+    <div class="ringbox">
+      <svg viewBox="0 0 200 200">
+        <circle class="track" cx="100" cy="100" r="88"/>
+        <circle class="zone" id="zone" cx="100" cy="100" r="88"/>
+        <circle class="bar" id="bar" cx="100" cy="100" r="88"/>
+      </svg>
+      <div class="center">
+        <div class="phase" id="phase">Ready</div>
+        <div class="big" id="big">0<small> / 11</small></div>
+        <div class="sec" id="sec">0.0 s</div>
+      </div>
+    </div>
+    <div class="msg" id="msg">Press Start</div>
+    <button id="tap">I PRESSED IT</button>
+    <div class="btns"><button id="start">START</button><button id="stop">RESET</button></div>
+    <div class="log" id="log"></div>
+
+    <div class="set">
+      <label>Presses<input type="number" id="n" min="1" max="50" value="11"></label>
+      <label>Min (s)<input type="number" id="min" min="0.5" max="30" step="0.5" value="3"></label>
+      <label>Max (s)<input type="number" id="max" min="1" max="60" step="0.5" value="5"></label>
+      <label>Pace (s)<input type="number" id="tgt" min="0.5" max="60" step="0.5" value="4"></label>
+    </div>
+    <div class="tog">
+      <label><input type="checkbox" id="snd" checked> Sound</label>
+      <label><input type="checkbox" id="flash" checked> Flash</label>
+      <label><input type="checkbox" id="vib" checked> Vibrate</label>
+    </div>
+
+    <div class="note">
+      <b>Guided pace</b>: the app gives a loud beep and flash for every press at the Pace interval (default 4 s, the middle of 3-5 s). Press the button on each beep.
+      <ol>
+        <li>Press Start. Three soft ticks count you in.</li>
+        <li>Press the device button on every PRESS cue. The counter goes up by itself.</li>
+        <li>After the last press you hear a long tone.</li>
+      </ol>
+      <p style="margin:10px 0 0"><b>Tap &amp; check</b>: you press the device button, then tap the big button (or Space) at the same moment. The ring shows the allowed window (dark green); you get a cue when it opens, and an alarm if you wait longer than Max. Taps that are too early or late are marked red in the log.</p>
+      <p style="margin:10px 0 0">Confirm the exact count, spacing and any power steps in the Crestron manual for your DM-NVX model.</p>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var R=88, C=2*Math.PI*R;
+  var bar=$('bar'), zone=$('zone');
+  bar.setAttribute('stroke-dasharray',C); zone.setAttribute('stroke-dasharray',C);
+  var mode='guided', state='idle', timer=null, ctx=null, flashT=null;
+  var N=11, MIN=3, MAX=5, TGT=4, count=0, lastT=0, t0=0, preLeft=-1, openedBeep=false, warnBeep=false;
+
+  function audio(){try{if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();}catch(e){ctx=null}return ctx}
+  function beep(f,d,v,t){ if(!$('snd').checked)return; var c=audio(); if(!c)return;
+    var o=c.createOscillator(),g=c.createGain(); o.type=t||'sine'; o.frequency.value=f; var n=c.currentTime;
+    g.gain.setValueAtTime(.0001,n); g.gain.exponentialRampToValueAtTime(v||.35,n+.01); g.gain.exponentialRampToValueAtTime(.0001,n+d);
+    o.connect(g); g.connect(c.destination); o.start(n); o.stop(n+d+.02); }
+  function buzz(p){ if($('vib').checked&&navigator.vibrate){try{navigator.vibrate(p)}catch(e){}} }
+  function flash(cls,ms){ if(!$('flash').checked)return; document.body.classList.add(cls); clearTimeout(flashT);
+    flashT=setTimeout(function(){document.body.classList.remove('f-ok','f-warn','f-bad')},ms||160); }
+  function ring(frac,color){ bar.style.strokeDashoffset=C*(1-Math.max(0,Math.min(1,frac))); bar.style.stroke=color; }
+  function setZone(){
+    if(mode!=='tap'){zone.style.strokeDashoffset=C; return;}
+    var a=MIN/MAX, len=C*(1-a);
+    zone.setAttribute('stroke-dasharray',len+' '+C);
+    zone.style.strokeDashoffset=-C*a;
+  }
+  function show(){ $('big').innerHTML=count+'<small> / '+N+'</small>'; }
+  function readCfg(){
+    N=Math.max(1,parseInt($('n').value)||11);
+    MIN=Math.max(.5,parseFloat($('min').value)||3);
+    MAX=Math.max(MIN+.5,parseFloat($('max').value)||5);
+    TGT=Math.max(.5,parseFloat($('tgt').value)||4);
+  }
+  function body(s){document.body.classList.remove('s-done','s-fail'); if(s)document.body.classList.add(s)}
+
+  function reset(){
+    clearInterval(timer);timer=null; state='idle'; count=0; body(); readCfg(); setZone();
+    $('phase').textContent='Ready'; $('sec').textContent='0.0 s'; show(); ring(0,'var(--wait)');
+    $('msg').textContent='Press Start'; $('log').innerHTML=''; $('start').textContent='START';
+  }
+  function start(){
+    audio(); reset(); readCfg(); setZone();
+    state='ready'; preLeft=-1; t0=performance.now(); $('start').textContent='RESTART';
+    $('phase').textContent='Get ready'; $('msg').textContent='Hold the pin at the button';
+    timer=setInterval(tick,40);
+  }
+  function addPill(txt,ok){ var s=document.createElement('span'); s.className='pill '+(ok?'ok':'bad'); s.textContent=txt; $('log').appendChild(s); }
+
+  function begin(){
+    state='run'; lastT=performance.now(); openedBeep=false; warnBeep=false;
+    if(mode==='guided'){ press(true); }
+    else{ $('phase').textContent='Waiting for 1st press'; $('msg').textContent='Press the button, then tap'; beep(1000,.4,.4,'square'); flash('f-ok'); }
+  }
+  function press(first){
+    count++; lastT=performance.now(); show();
+    $('phase').textContent='PRESS'; $('msg').textContent='PRESS NOW  ('+count+' of '+N+')';
+    beep(1000,.35,.5,'square'); flash('f-warn',220); buzz(150);
+    if(count>=N){ done(); }
+  }
+  function tapped(){
+    if(state!=='run'||mode!=='tap')return;
+    var now=performance.now(), iv=(now-lastT)/1000;
+    count++; show();
+    if(count>1){
+      var ok=iv>=MIN-0.001 && iv<=MAX+0.001;
+      addPill(iv.toFixed(1)+'s', ok);
+      if(!ok){ beep(300,.35,.5,'sawtooth'); flash('f-bad',260); buzz([120,60,120]); $('msg').textContent=(iv<MIN?'Too fast':'Too slow')+' ('+iv.toFixed(1)+' s) - keep going'; }
+      else { beep(900,.12,.4); flash('f-ok',160); buzz(60); $('msg').textContent='Good ('+iv.toFixed(1)+' s) - press '+(count+1)+' of '+N; }
+    } else { beep(900,.12,.4); flash('f-ok'); $('msg').textContent='Good - next press in '+MIN+'-'+MAX+' s'; }
+    lastT=now; openedBeep=false; warnBeep=false;
+    $('phase').textContent='Press '+(count+1);
+    if(count>=N) done();
+  }
+  function done(){
+    clearInterval(timer);timer=null; state='done'; body('s-done');
+    $('phase').textContent='COMPLETE'; $('msg').textContent='All '+N+' presses done'; ring(1,'var(--ok)');
+    beep(880,.3,.5); setTimeout(function(){beep(1175,.9,.55)},280); buzz([300,100,300]); $('start').textContent='RUN AGAIN';
+  }
+  function fail(){
+    clearInterval(timer);timer=null; state='fail'; body('s-fail');
+    $('phase').textContent='TOO SLOW'; $('msg').textContent='Over '+MAX+' s since last press - start over';
+    ring(1,'var(--bad)'); beep(220,.8,.55,'sawtooth'); buzz([400,100,400]); $('start').textContent='TRY AGAIN';
+  }
+
+  function tick(){
+    var now=performance.now();
+    if(state==='ready'){
+      var el=now-t0, left=Math.ceil(3-el/1000);
+      if(el>=3000){ begin(); return; }
+      $('sec').textContent='starting in '+left; ring(el/3000,'var(--wait)');
+      if(left!==preLeft){ preLeft=left; beep(520,.12,.25); buzz(30); }
+      return;
+    }
+    if(state!=='run')return;
+    var e=(now-lastT)/1000;
+    if(mode==='guided'){
+      $('sec').textContent=e.toFixed(1)+' s';
+      ring(e/TGT, e>TGT-0.8?'var(--warn)':'var(--wait)');
+      var rem=TGT-e;
+      if(rem<=0){ press(false); return; }
+      if(rem<=0.5 && !warnBeep){ warnBeep=true; beep(600,.08,.25); }
+      if(count>0) $('phase').textContent='Next press in '+Math.ceil(rem)+' s';
+    } else {
+      $('sec').textContent=e.toFixed(1)+' s';
+      if(count===0){ ring(0,'var(--wait)'); return; }
+      var color=e<MIN?'var(--wait)':(e<MAX-0.8?'var(--ok)':'var(--warn)');
+      ring(e/MAX,color);
+      if(e>=MIN && !openedBeep){ openedBeep=true; beep(1200,.15,.35); flash('f-ok',120); $('phase').textContent='PRESS NOW'; buzz(50); }
+      if(e>=MAX-0.8 && !warnBeep){ warnBeep=true; beep(700,.12,.35,'square'); }
+      if(e>MAX){ fail(); }
+    }
+  }
+
+  $('start').addEventListener('click',start);
+  $('stop').addEventListener('click',reset);
+  $('tap').addEventListener('click',tapped);
+  $('seg').addEventListener('click',function(e){
+    var m=e.target.getAttribute('data-m'); if(!m)return;
+    mode=m; [].forEach.call($('seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-m')===m)});
+    $('tap').style.display=(m==='tap')?'block':'none'; reset();
+  });
+  ['n','min','max','tgt'].forEach(function(id){$(id).addEventListener('change',function(){ if(state==='idle'||state==='done'||state==='fail') reset(); })});
+  document.addEventListener('keydown',function(e){
+    if(e.target.tagName==='INPUT')return;
+    if(e.code==='Space'){ e.preventDefault(); if(state==='run'&&mode==='tap')tapped(); else if(state==='idle'||state==='done'||state==='fail')start(); }
+    if(e.key==='Escape')reset();
+  });
+  reset();
+})();
+</script>
+</body>
+</html>
